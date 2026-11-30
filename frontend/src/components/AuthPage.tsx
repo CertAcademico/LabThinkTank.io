@@ -146,7 +146,7 @@ export default function AuthPage() {
             <span style={{ color: '#d4bd55' }}>y ORION</span>
           </h1>
           <p className="text-slate-500 text-sm leading-relaxed mb-10">
-            Entorno de entrenamiento en Ciberinteligencia (CTI) para la Universidad Ean.
+            Entorno de entrenamiento en Ciberinteligencia (CTI).
             Analiza información de amenazas, evalúa fuentes y produce inteligencia
             con las instrucciones de la Operación ORION.
           </p>
@@ -167,7 +167,7 @@ export default function AuthPage() {
         </div>
 
         <p className="text-[10px] text-slate-700 font-mono">
-          Universidad Ean · Programa de Ciberseguridad · {new Date().getFullYear()}
+          Programa de Ciberseguridad · {new Date().getFullYear()}
         </p>
       </div>
 
@@ -212,7 +212,7 @@ export default function AuthPage() {
                     type="email"
                     value={email}
                     onChange={e => setEmail(e.target.value)}
-                    placeholder={openDomains ? 'tu.correo@gmail.com' : `estudiante@${DOMAIN}`}
+                    placeholder={openDomains ? 'tu.correo@gmail.com' : 'tu.correo@institucion.edu.co'}
                     required
                     className="w-full rounded-lg px-3 py-2.5 text-sm text-slate-100 placeholder-slate-600 outline-none pr-8 transition-all"
                     style={{
@@ -229,8 +229,8 @@ export default function AuthPage() {
                 </div>
                 <p className="text-[10px] text-slate-600">
                   {openDomains
-                    ? `Hoy se aceptan cuentas @${DOMAIN}, Gmail, Hotmail u otros correos`
-                    : `Solo se permiten cuentas @${DOMAIN}`}
+                    ? 'Se aceptan cuentas institucionales, Gmail, Hotmail u otros correos'
+                    : 'Solo se permiten cuentas institucionales'}
                 </p>
               </div>
 

@@ -94,7 +94,7 @@ function HelpBotInner({
       ? `\nCódigo actual:\n\`\`\`python\n${currentCode.slice(0, 1500)}\n\`\`\``
       : ''
 
-    return `Eres ARIA, asistente de CTI-Lab (Universidad Ean, Colombia).
+    return `Eres ARIA, asistente de CTI-Lab.
 Ayudas con Python, pandas, sklearn y análisis de ciberseguridad.
 
 ${ctx}${pistasStr}${codeStr}

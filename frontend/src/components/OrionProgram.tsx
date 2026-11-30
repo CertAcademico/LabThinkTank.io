@@ -1,4 +1,9 @@
 import { useState, type ReactNode } from 'react'
+
+const METHOD_KEY = 'orion.methodology.open'
+function readOpen(): boolean {
+  try { return localStorage.getItem(METHOD_KEY) !== '0' } catch { return true }
+}
 import { BRIEFINGS, DOMAINS, METHODS, PASS_SCORE, PHASES, PHASE_COLOR, RANKS, ROUTE, distintivoName } from '../data/orionBriefings'
 import OrionLogo, { GotecLogo } from './OrionLogo'
 import { Distintivo, RankInsignia } from './MilitaryInsignia'
@@ -27,11 +32,21 @@ const PASOS = [
 export default function OrionProgram({ challenges, onOpen, chat }:
   { challenges: ProgramChallenge[]; onOpen: (id: number) => void; chat?: ReactNode }) {
   const [deck, setDeck] = useState(false)
+  const [methodOpen, setMethodOpen] = useState(readOpen)
+  const toggleMethod = () => setMethodOpen(o => {
+    try { localStorage.setItem(METHOD_KEY, o ? '0' : '1') } catch { /* sin almacenamiento: solo esta sesión */ }
+    return !o
+  })
   const byId = new Map(challenges.map(c => [c.id, c]))
   const approved = challenges.filter(c => (c.my_score ?? -1) >= PASS_SCORE).length
   const hasDistintivo = (c: ProgramChallenge) => Boolean(c.badge_earned) || (c.my_score != null && c.my_score >= (c.min_score_badge ?? 70))
   const distintivos = challenges.filter(hasDistintivo).length
   const rank = Math.min(approved, RANKS.length - 1)
+  // Próxima misión: primer reto de la ruta habilitado y aún sin aprobar.
+  const ordered = ROUTE.flatMap(r => r.ids).map(id => byId.get(id)).filter((c): c is ProgramChallenge => Boolean(c))
+  const next = ordered.find(c => !c.locked && (c.my_score ?? -1) < PASS_SCORE)
+  const nextBrief = next ? BRIEFINGS[next.id] : undefined
+  const allOpenDone = !next && ordered.some(c => !c.locked)
 
   return (
     <div className="space-y-4">
@@ -72,15 +87,47 @@ export default function OrionProgram({ challenges, onOpen, chat }:
         )}
       </div>
 
+      {/* Próxima misión: el siguiente paso, sin tener que buscarlo en la ruta */}
+      {next ? (
+        <div className="p-5 flex flex-wrap items-center gap-4" style={{ ...box, border: `1px solid ${GOLD}66`, background: 'rgba(212,189,85,0.07)' }}>
+          <Distintivo id={next.id} phase={nextBrief?.phase ?? 1} earned={false} size={56} />
+          <div className="flex-1 min-w-[220px] space-y-1">
+            <p className="text-[10px] font-bold tracking-[0.25em]" style={{ color: GOLD }}>
+              TU PRÓXIMA MISIÓN · RETO {String(next.id).padStart(2, '0')}{nextBrief ? ` · ${nextBrief.codename}` : ''}
+            </p>
+            <h3 className="text-base font-bold text-slate-100">{next.title}</h3>
+            {nextBrief && <p className="text-[11px] text-slate-400 line-clamp-2">{nextBrief.pir}</p>}
+            <p className="text-[10px] text-slate-500">
+              {next.submitted > 0
+                ? `Ya entregaste${next.my_score != null ? ` (${next.my_score}/100)` : ''}: mejora tu informe y vuelve a entregar para llegar a ${PASS_SCORE}.`
+                : `Aprueba con ${PASS_SCORE}/100 y asciende a ${RANKS[Math.min(rank + 1, RANKS.length - 1)]}. Si te atascas, pide la primera pista: no baja tu nota.`}
+            </p>
+          </div>
+          <button onClick={() => onOpen(next.id)} className="rounded-lg px-5 py-2.5 text-sm font-bold"
+                  style={{ background: GOLD, color: '#1a1f13' }}>
+            {next.submitted > 0 ? 'Continuar misión →' : 'Iniciar misión →'}
+          </button>
+        </div>
+      ) : allOpenDone ? (
+        <div className="p-4 text-[12px] text-slate-300" style={box}>
+          ✅ Aprobaste todos los retos habilitados. El instructor habilitará el siguiente; mientras tanto, revisa tus informes o comparte un hallazgo en el canal.
+        </div>
+      ) : null}
+
       {/* Metodología del entrenamiento */}
       <div className="p-5 space-y-4" style={box}>
         <div className="flex flex-wrap items-center gap-3">
-          <p className="flex-1 text-[11px] font-bold uppercase tracking-wider" style={{ color: GOLD }}>🧭 Metodología del entrenamiento</p>
+          <button onClick={toggleMethod} aria-expanded={methodOpen}
+                  className="flex-1 text-left text-[11px] font-bold uppercase tracking-wider" style={{ color: GOLD }}>
+            {methodOpen ? '▾' : '▸'} 🧭 Metodología del entrenamiento
+            {!methodOpen && <span className="ml-2 normal-case tracking-normal font-normal text-slate-500">ciclo de inteligencia, marcos y ayudas disponibles</span>}
+          </button>
           <button onClick={() => setDeck(true)} className="rounded-lg px-3 py-1.5 text-[11px] font-semibold"
                   style={{ background: 'rgba(212,189,85,0.15)', border: '1px solid rgba(212,189,85,0.45)', color: '#e0cf74' }}>
             🎓 Presentación del programa
           </button>
         </div>
+        {methodOpen && <>
         <div>
           <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Ciclo de inteligencia — el hilo de cada reto</p>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -119,6 +166,7 @@ export default function OrionProgram({ challenges, onOpen, chat }:
             ))}
           </div>
         </div>
+        </>}
       </div>
 
       {chat}

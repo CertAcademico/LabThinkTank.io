@@ -12,7 +12,8 @@ ORION_ANSWERS: dict[int, list[str]] = {
         "Paciente cero: WEB-SRV-01, phishing con enlace (T1566.002) a las 08:12:00.",
         "Ruta: WEB-SRV-01 → DC-01 (PrintNightmare T1068, LSASS T1003.001) → FILE-SRV-02 (Pass-the-Hash T1550.002) → BACKUP-SRV (T1490).",
         "Exfiltración por SFTP (T1048) a las 10:15, antes del cifrado (10:45).",
-        "Tiempo total intrusión → cifrado del DC: 2 h 48 min (08:12 → 11:00)."
+        "Tiempo hasta el primer cifrado (T1486 en FILE-SRV-02): 2 h 33 min = 153 min (08:12 → 10:45); es lo que calcula la pista y el autocalificador.",
+        "Si el estudiante mide hasta el cifrado del DC (11:00) obtiene 2 h 48 min = 168 min: también es válido si lo justifica."
     ],
     3: [
         "FIN7 es el actor con más dominios (5); APT29 y Lazarus con 3 cada uno.",

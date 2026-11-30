@@ -19,6 +19,7 @@ export default function TeamChat({ teamId, teamName, height = 380 }: { teamId: n
   const [text, setText]       = useState('')
   const [error, setError]     = useState('')
   const [sending, setSending] = useState(false)
+  const [unseen, setUnseen]   = useState(0)          // mensajes llegados mientras el usuario lee más arriba
   const lastId  = useRef(0)
   const listRef = useRef<HTMLDivElement>(null)
   const headers = { Authorization: `Bearer ${token}` }
@@ -26,7 +27,13 @@ export default function TeamChat({ teamId, teamName, height = 380 }: { teamId: n
   const scrollDown = () => requestAnimationFrame(() => {
     const el = listRef.current
     if (el) el.scrollTop = el.scrollHeight
+    setUnseen(0)
   })
+  // ¿Está el usuario al final de la lista? Si leyó hacia arriba, no lo movemos.
+  const atBottom = () => {
+    const el = listRef.current
+    return !el || el.scrollHeight - el.scrollTop - el.clientHeight < 60
+  }
 
   useEffect(() => {
     let alive = true
@@ -38,10 +45,13 @@ export default function TeamChat({ teamId, teamName, height = 380 }: { teamId: n
         if (!r.ok) { if (alive) setError((await r.json().catch(() => ({}))).detail ?? 'No se pudo cargar el chat'); return }
         const data: Msg[] = await r.json()
         if (!alive || data.length === 0) return
+        const first = lastId.current === 0
+        const follow = first || atBottom()
         lastId.current = data[data.length - 1].id
         setMsgs(prev => [...prev, ...data.filter(m => !prev.some(p => p.id === m.id))])
         setError('')
-        scrollDown()
+        if (follow) scrollDown()
+        else setUnseen(n => n + data.length)
       } catch { /* red intermitente: se reintenta en el siguiente ciclo */ }
     }
     load()
@@ -62,6 +72,7 @@ export default function TeamChat({ teamId, teamName, height = 380 }: { teamId: n
       const data = await r.json()
       if (!r.ok) throw new Error(data.detail ?? 'No se pudo enviar')
       setText('')
+      setError('')
       lastId.current = Math.max(lastId.current, data.id)
       setMsgs(prev => prev.some(p => p.id === data.id) ? prev : [...prev, data])
       scrollDown()
@@ -73,8 +84,9 @@ export default function TeamChat({ teamId, teamName, height = 380 }: { teamId: n
   }
 
   const remove = async (id: number) => {
-    await fetch(`${API}/admin/teams/${teamId}/chat/${id}`, { method: 'DELETE', headers }).catch(() => {})
-    setMsgs(prev => prev.filter(m => m.id !== id))
+    const r = await fetch(`${API}/admin/teams/${teamId}/chat/${id}`, { method: 'DELETE', headers }).catch(() => null)
+    if (r?.ok) setMsgs(prev => prev.filter(m => m.id !== id))
+    else setError('No se pudo borrar el mensaje')
   }
 
   return (
@@ -87,7 +99,9 @@ export default function TeamChat({ teamId, teamName, height = 380 }: { teamId: n
         <span className="text-[10px] text-slate-500">{isAdmin ? 'Hablas como instructor' : 'Instructor e integrantes'}</span>
       </div>
 
-      <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-2.5" style={{ height }}>
+      <div className="relative">
+      <div ref={listRef} onScroll={() => { if (unseen && atBottom()) setUnseen(0) }}
+           className="flex-1 overflow-y-auto px-4 py-3 space-y-2.5" style={{ height }}>
         {msgs.length === 0 && !error && (
           <p className="text-xs text-slate-500 text-center mt-8">
             {isAdmin ? 'Aún no hay mensajes. Escribe el primero para el grupo.' : 'Aún no hay mensajes. Escribe tu pregunta al instructor.'}
@@ -118,6 +132,14 @@ export default function TeamChat({ teamId, teamName, height = 380 }: { teamId: n
             </div>
           )
         })}
+      </div>
+      {unseen > 0 && (
+        <button onClick={scrollDown}
+                className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full px-3 py-1 text-[10px] font-semibold shadow"
+                style={{ background: '#d4bd55', color: '#1a1f13' }}>
+          ↓ {unseen} mensaje{unseen > 1 ? 's' : ''} nuevo{unseen > 1 ? 's' : ''}
+        </button>
+      )}
       </div>
 
       {error && <p className="px-4 pb-1 text-[11px] text-red-400">{error}</p>}

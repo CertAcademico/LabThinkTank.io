@@ -1,8 +1,9 @@
 """Pistas graduales de los retos individuales.
 
-Tres niveles por reto, que el estudiante pide de a uno (el servidor entrega solo
-el siguiente). No dan los valores finales: orientan, indican el método y, al
-final, un esqueleto de código con huecos (___) por completar.
+Cinco niveles por reto (orientación, método, cuidado con…, cómo verificar y
+esqueleto), que el estudiante pide de a uno (el servidor entrega solo el
+siguiente). No dan los valores finales: el último es un esqueleto de código
+con huecos (___) por completar.
 Clave = título exacto del reto.
 """
 from functools import lru_cache
@@ -32,7 +33,8 @@ EXTRA: dict[str, tuple[str, str]] = {
     'Grupo Malware — Perfilado Avanzado de Familias': ("No uses md5 ni sha256 como features: cada hash es único y el modelo 'memoriza' en lugar de aprender (fuga "
                                                        'de información). Las columnas mitre y capability traen varias técnicas separadas por coma.',
                                                        'Con 10 muestras y 5 familias tu test tendrá 2–3 filas: una accuracy de 100 % no prueba nada. Usa '
-                                                       'validación cruzada (cross_val_score) y reporta también qué familias se confunden.'),
+                                                       'validación cruzada (cross_val_score con cv=2 o 3) y reporta también qué familias se confunden. '
+                                                       'La familia más pequeña tiene una sola muestra: sklearn mostrará un aviso (warning), no es un error.'),
     'Grupo IOC — Inteligencia y Enriquecimiento de Feeds': ("severity es texto: si ordenas directamente, 'critical' < 'high' < 'low' < 'medium'. Conviértela a "
                                                             "número antes de calcular el score. country 'Unknown' es un dato faltante, no un país.",
                                                             'Tu top 10 debe estar encabezado por IOC critical con confianza alta. Revisa que 185.220.101.47 (C2 '
@@ -50,17 +52,17 @@ EXTRA: dict[str, tuple[str, str]] = {
                                                                            'Debes encontrar 7 grupos y 12 víctimas entre el 1 y el 20 de marzo de 2024. El grupo '
                                                                            'con más víctimas no tiene por qué ser el de mayor rescate total: compara ambas '
                                                                            'medidas.'),
-    # ── ORION (retos 06–10) ──
+    # ── ORION (retos 01–05) ──
     "Caza de IOCs — APT28 Fancy Bear": (
         "No cuentes las IPs internas (10.x, 192.168.x): no son C2. Y un destino con muchas filas no es necesariamente el que recibió más datos: puede ser un beacon (muchas filas, pocos bytes).",
-        "Debes obtener muy pocas IPs externas (menos de 5). Si te salen decenas, estás incluyendo IPs internas. Tu total de bytes exfiltrados debe ser mucho mayor que el de cualquier fila individual.",
+        "Debes obtener muy pocas IPs externas (menos de 5). Si te salen decenas, estás incluyendo IPs internas. Tu total de bytes exfiltrados debe ser mayor que el de cualquier fila individual (suma varias conexiones) y estar en el orden de los megabytes.",
     ),
     "Enriquecimiento y Priorización de IOC Feed": (
         "Las mayúsculas y los duplicados cambian los conteos: normaliza antes de contar. Si confidence llega como texto, convierte con astype(float) antes de multiplicar.",
         "Todos los IOC deben quedar en exactamente uno de los 4 niveles: la suma de value_counts() debe ser igual al número de filas que quedaron tras limpiar.",
     ),
     "Perfilado de Malware con Pandas — AgentTesla & Emotet": (
-        "La columna mitre trae varios códigos en una misma celda: contar filas no es contar técnicas. Sepáralos con split y explode antes de agrupar.",
+        "La columna mitre trae varios códigos en una misma celda: contar filas no es contar técnicas. Sepáralos con split y explode antes de agrupar. Ojo: c2_ip y c2_domain vienen vacías en algunas muestras; descarta los valores vacíos ('') antes de listar los C2.",
         "Una tabla cruzada bien armada suma tantas celdas como muestras tienes: compruébalo con tabla.values.sum().",
     ),
     "Análisis de Campaña Ransomware LockBit 3.0": (
@@ -189,7 +191,7 @@ HINTS: dict[str, list[str]] = {
                                                                            "día'); plt.show()\n"
                                                                            "print(df[df['sector'].isin(['Healthcare', 'Energy', 'Government', "
                                                                            "'Transportation'])][['group', 'sector', 'country']])"],
-    # ── ORION (retos 06–10) ──
+    # ── ORION (retos 01–05) ──
     "Caza de IOCs — APT28 Fancy Bear": [
         "Trabaja solo con las filas de APT28: filtra por la columna threat_actor y usa len() para contarlas. "
         "Un 'C2' es una IP externa (que no empieza por 10. ni 192.168.) que se comunica con la red interna; "

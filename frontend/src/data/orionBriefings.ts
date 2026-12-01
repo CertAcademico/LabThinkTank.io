@@ -1,7 +1,8 @@
 /**
  * Fichas tácticas ORION (CCOCI) para los retos 1–10.
  * - Presentación al estudiante: dominio, metodologías, actores, escenario, PIR y dossier del dataset.
- * - Presentación docente: tema, conceptos, guion de clase, preguntas, respuestas esperadas y errores comunes.
+ * - Presentación docente: tema, preguntas, respuestas esperadas y errores comunes.
+ *   La sesión de clase (60 min de conceptos + acciones del grupo) está en orionSessions.ts.
  * Las respuestas esperadas NO están aquí (este archivo llega al navegador de los estudiantes):
  * las sirve el backend solo al admin en GET /admin/orion/answers/{id} (backend/orion_answers.py).
  */
@@ -55,8 +56,6 @@ export interface DatasetDossier {
 
 export interface TeacherNotes {
   tema: string
-  concepts: { t: string; d: string }[]
-  flow: { min: number; step: string }[]
   questions: string[]
   errors: string[]
 }
@@ -128,17 +127,6 @@ export const BRIEFINGS: Record<number, Briefing> = {
     },
     teacher: {
       tema: 'Del indicador al adversario: caza de IOC y Modelo de Diamante.',
-      concepts: [
-        { t: 'IOC vs. IoA', d: 'El IOC es un rastro (IP, hash, dominio); el IoA es una conducta (moverse por SMB a las 2 a. m.).' },
-        { t: 'Modelo de Diamante', d: 'Adversario APT28 · Infraestructura 185.220.101.47 / 91.108.4.11 · Capacidad (C2 HTTPS, SMB) · Víctima 10.0.0.24.' },
-        { t: 'Pirámide del Dolor', d: 'Las IP se cambian en minutos; las TTP de movimiento lateral se mantienen. Prioricemos detectar conducta.' },
-      ],
-      flow: [
-        { min: 10, step: 'Briefing: escenario, PIR-1 y Modelo de Diamante en el tablero.' },
-        { min: 10, step: 'Demostración: cargar challenge_df, ordenar por timestamp, separar interno/externo.' },
-        { min: 25, step: 'Trabajo individual: IOC, bytes exfiltrados, gráfica de técnicas, timeline.' },
-        { min: 10, step: 'Puesta en común: cada analista lee su SITREP en formato BLUF.' },
-      ],
       questions: [
         '¿Cuál fue el "paciente cero" y cómo lo sabe?',
         '¿Por qué la atribución del sensor no basta para afirmar que es APT28?',
@@ -187,17 +175,6 @@ export const BRIEFINGS: Record<number, Briefing> = {
     },
     teacher: {
       tema: 'Ransomware como operación: Cyber Kill Chain y puntos de ruptura.',
-      concepts: [
-        { t: 'Ransomware-as-a-Service', d: 'Desarrolladores alquilan el malware a afiliados que ejecutan la intrusión: cambian los operadores, se repiten las TTP.' },
-        { t: 'Doble extorsión', d: 'Exfiltrar (T1048) antes de cifrar (T1486) para presionar con la publicación.' },
-        { t: 'Punto de ruptura', d: 'Cada fase es una oportunidad: filtrado de correo, bloqueo de macros, protección de LSASS, backups inmutables.' },
-      ],
-      flow: [
-        { min: 10, step: 'Briefing con la nota de rescate: ¿qué preguntas haría el comandante?' },
-        { min: 10, step: 'Dibujar en el tablero las 7 fases de la Kill Chain vacías.' },
-        { min: 25, step: 'Los analistas ordenan los eventos y llenan cada fase con evidencia del dataset.' },
-        { min: 15, step: 'Debate: ¿en qué fase se debió cortar? Cada equipo defiende un control.' },
-      ],
       questions: [
         '¿Cuánto tiempo tuvo la defensa para reaccionar antes del cifrado?',
         '¿Qué evento debió activar la alarma más temprana?',
@@ -245,17 +222,6 @@ export const BRIEFINGS: Record<number, Briefing> = {
     },
     teacher: {
       tema: 'El ML como sensor de ciberdefensa: features explicables sobre infraestructura adversaria.',
-      concepts: [
-        { t: 'Feature engineering', d: 'Traducir intuiciones del analista ("parece falso") a números: longitud, guiones, TLD, antigüedad.' },
-        { t: 'Precisión vs. exhaustividad', d: 'Un falso negativo deja pasar un phishing; un falso positivo bloquea un correo legítimo. ¿Cuál cuesta más al mando?' },
-        { t: 'Pivote por hosting', d: 'Dominios distintos en la misma IP delatan a un mismo operador.' },
-      ],
-      flow: [
-        { min: 10, step: 'Mostrar 5 dominios y pedir al grupo que vote "legítimo/malicioso" y explique por qué.' },
-        { min: 10, step: 'Convertir esas razones en features en pandas.' },
-        { min: 30, step: 'Entrenar, evaluar y graficar la matriz de confusión.' },
-        { min: 10, step: 'Discusión sobre sesgo de datos y explicabilidad.' },
-      ],
       questions: [
         '¿Cómo construyeron la clase negativa y qué sesgo introduce?',
         '¿Qué feature confiarían a un sensor en producción y cuál no?',
@@ -302,16 +268,6 @@ export const BRIEFINGS: Record<number, Briefing> = {
     },
     teacher: {
       tema: 'El analista como filtro: calidad de la fuente y priorización por riesgo.',
-      concepts: [
-        { t: 'Admiralty aplicado', d: 'confidence ≈ credibilidad del dato; la fuente (OTX, AbuseIPDB) ≈ fiabilidad.' },
-        { t: 'Puntaje de riesgo', d: 'Ejemplo: severidad(1–4) × confianza/100. Lo importante es justificar la escala.' },
-        { t: 'Vida útil del IOC', d: 'Una IP de hace un año probablemente ya cambió de dueño.' },
-      ],
-      flow: [
-        { min: 10, step: 'Pregunta disparadora: "solo puede bloquear 5, ¿cuáles?"' },
-        { min: 30, step: 'Limpieza, conversión de severidad, puntaje y gráficas.' },
-        { min: 15, step: 'Cada equipo presenta su top 5 y defiende la fórmula.' },
-      ],
       questions: [
         '¿Su fórmula premia la severidad o la confianza? ¿Por qué?',
         '¿Qué IOC descartaría aunque sea "critical"?',
@@ -328,7 +284,7 @@ export const BRIEFINGS: Record<number, Briefing> = {
     actors: ['AgentTesla (infostealer)', 'Emotet (loader, TA542)', 'Cobalt Strike (post-explotación)', 'LockBit', 'Mimikatz'],
     scenario: 'El laboratorio forense recuperó 10 muestras de equipos comprometidos. El mando quiere saber qué familias operan, qué infraestructura comparten y qué capacidades tienen contra la unidad.',
     pir: 'PIR-2: ¿Qué familias de malware están presentes, qué infraestructura de C2 usan y qué capacidad representa mayor amenaza?',
-    product: 'Perfil por familia + lista de C2 + heatmap capacidad × familia.',
+    product: 'Perfil por familia + lista de C2 + heatmaps familia × técnica MITRE y familia × capacidad.',
     dataset: {
       origin: 'Análisis de sandbox Any.run + VirusTotal (CTI-Lab).', rows: 10,
       grain: 'Una muestra de malware analizada.',
@@ -354,17 +310,6 @@ export const BRIEFINGS: Record<number, Briefing> = {
     },
     teacher: {
       tema: 'Perfilado de capacidades del adversario a partir de artefactos.',
-      concepts: [
-        { t: 'Familia vs. actor', d: 'AgentTesla es una herramienta que usan muchos actores; Emotet era operado por TA542. No confundir arma con operador.' },
-        { t: 'Ecosistema criminal', d: 'Emotet entrega → Cobalt Strike se mueve → LockBit cifra. Las familias forman una cadena de suministro.' },
-        { t: 'Datos multivalor', d: 'Normalizar listas en una celda es la habilidad de pandas clave de este reto.' },
-      ],
-      flow: [
-        { min: 10, step: 'Explicar la diferencia familia/actor con el ejemplo Emotet → LockBit.' },
-        { min: 10, step: 'Demostrar explode() sobre la columna mitre.' },
-        { min: 30, step: 'Perfiles, extracción de C2 y heatmap.' },
-        { min: 10, step: 'Conclusión: ¿qué capacidad amenaza más a la unidad?' },
-      ],
       questions: ['¿Qué IP conecta familias distintas?', '¿Qué familia elegiría para una regla YARA y por qué?', '¿Qué capacidad cambia la prioridad de respuesta?'],
       errors: ['Contar técnicas sin separar la lista.', 'Atribuir AgentTesla a un único actor estatal.'],
     },
@@ -403,16 +348,6 @@ export const BRIEFINGS: Record<number, Briefing> = {
     },
     teacher: {
       tema: 'Atribución técnica de muestras: clasificar por comportamiento, no por firma.',
-      concepts: [
-        { t: 'Clasificación por TTP', d: 'Escala la Pirámide del Dolor: el hash cambia, el comportamiento persiste.' },
-        { t: 'ACH en la atribución', d: 'Para cada muestra, ¿qué evidencia descarta las demás familias?' },
-        { t: 'YARA', d: 'Regla con strings + condition; aquí conceptual: justificar el criterio importa más que la sintaxis.' },
-      ],
-      flow: [
-        { min: 10, step: 'Asignar roles AD / CS / ML / CD y entregables.' },
-        { min: 40, step: 'Trabajo por roles con sincronización a mitad de tiempo.' },
-        { min: 15, step: 'Exposición del reporte técnico y defensa de las reglas YARA.' },
-      ],
       questions: ['¿Qué features eliminaron por fuga de información?', '¿Qué familias confunde el modelo y por qué tiene sentido?', '¿Su regla YARA detectaría una variante nueva?'],
       errors: ['Usar los hashes como features.', 'Presentar 100 % de accuracy sin advertir el tamaño de muestra.'],
     },
@@ -451,16 +386,6 @@ export const BRIEFINGS: Record<number, Briefing> = {
     },
     teacher: {
       tema: 'Fusión de fuentes: del feed a la red de relaciones adversarias.',
-      concepts: [
-        { t: 'Deduplicación y normalización', d: 'La misma IP puede llegar con formato distinto de cada fuente.' },
-        { t: 'Grafo bipartito', d: 'Nodos IOC y nodos actor; las aristas muestran uso. El grado revela centralidad.' },
-        { t: 'Correlación ≠ atribución', d: 'Compartir infraestructura puede ser alquiler (bulletproof hosting), no colaboración.' },
-      ],
-      flow: [
-        { min: 10, step: 'Mostrar los pivotes cruzados (185.220.101.47, 91.108.4.11) entre retos.' },
-        { min: 40, step: 'Trabajo por roles: normalizar, puntuar, correlacionar, graficar.' },
-        { min: 10, step: 'Lectura del reporte ejecutivo.' },
-      ],
       questions: ['¿Qué actor es el más conectado de la red?', '¿Qué evidencia necesitaría para afirmar que dos actores cooperan?', '¿Cómo cambia su top 10 si sube el peso de confidence?'],
       errors: ['Concluir colaboración entre actores solo por compartir IP.', 'Red ilegible sin colores por tipo de nodo.'],
     },
@@ -497,17 +422,6 @@ export const BRIEFINGS: Record<number, Briefing> = {
     },
     teacher: {
       tema: 'Del perfil de actor a la detección: ATT&CK → Sigma → D3FEND.',
-      concepts: [
-        { t: 'IoA', d: 'Detectar la conducta (p. ej. volcado de LSASS) funciona aunque cambie toda la infraestructura.' },
-        { t: 'Sigma', d: 'Formato de regla independiente del SIEM; se traduce a Splunk, Elastic o Sentinel.' },
-        { t: 'D3FEND', d: 'Contramedida defensiva por técnica: cierra el ciclo análisis → acción.' },
-      ],
-      flow: [
-        { min: 10, step: 'Mostrar una regla Sigma real y desarmarla en sus partes.' },
-        { min: 10, step: 'Construir juntos la tabla pivote táctica × grupo.' },
-        { min: 30, step: 'Heatmap, reglas y mapeo D3FEND por roles.' },
-        { min: 10, step: 'Cada equipo "despliega" una regla y la defiende ante el grupo.' },
-      ],
       questions: ['¿Qué técnica detectarían primero y por qué?', '¿Qué telemetría falta en la unidad para esas reglas?', '¿Qué técnicas compartidas generan riesgo de atribución errónea?'],
       errors: ['Reglas Sigma sin logsource.', 'Heatmap sin conclusión operativa.'],
     },
@@ -544,16 +458,6 @@ export const BRIEFINGS: Record<number, Briefing> = {
     },
     teacher: {
       tema: 'Detección de C2 por comportamiento de red con aprendizaje supervisado.',
-      concepts: [
-        { t: 'Beaconing', d: 'Conexiones cortas y regulares para pedir órdenes: patrón clásico de C2 (fase 6 de la Kill Chain).' },
-        { t: 'Desbalance de clases', d: 'Accuracy engaña; F1 y la matriz de confusión dicen la verdad.' },
-        { t: 'Features de flujo', d: 'Las proporciones (bytes/packet, duración) generalizan mejor que IP o puerto concretos.' },
-      ],
-      flow: [
-        { min: 10, step: 'Explicar CTU-13 y cómo se etiquetó.' },
-        { min: 40, step: 'EDA, features y dos modelos por roles AD / CD / ML.' },
-        { min: 10, step: 'Comparar modelos y discutir la clase que más se confunde.' },
-      ],
       questions: ['¿Su modelo supera al clasificador trivial "todo es botnet"?', '¿Qué familia es más fácil de reconocer y por qué?', '¿Usar dst_port como feature es trampa?'],
       errors: ['Reportar accuracy del 80 % como éxito.', 'Dividir por packets sin manejar ceros.'],
     },
@@ -590,16 +494,6 @@ export const BRIEFINGS: Record<number, Briefing> = {
     },
     teacher: {
       tema: 'Inteligencia estratégica de ransomware: del dato de víctimas a la decisión del mando.',
-      concepts: [
-        { t: 'Niveles de inteligencia', d: 'Táctica (IOC), operacional (campaña) y estratégica (tendencias para decidir). Este reto es estratégico.' },
-        { t: 'Victimología', d: 'Sector, país y tamaño revelan la selección de blancos del grupo.' },
-        { t: 'F3EAD', d: 'Lo explotado en el Reto 02 (TTP de LockBit) alimenta la priorización de hoy.' },
-      ],
-      flow: [
-        { min: 10, step: 'Recordar el Reto 02 y plantear la decisión del trimestre.' },
-        { min: 35, step: 'Análisis por grupo, monto y línea temporal; cruce con TTP.' },
-        { min: 15, step: 'Briefing al "comandante" (docente) con recomendación única.' },
-      ],
       questions: ['¿Prioriza por número de víctimas o por rescate exigido?', '¿Qué controles del Reto 02 aplican a este grupo?', '¿Qué limita la confianza en estos datos?'],
       errors: ['Concluir tendencias sectoriales con una víctima por sector.', 'Recomendaciones sin vincular a TTP.'],
     },

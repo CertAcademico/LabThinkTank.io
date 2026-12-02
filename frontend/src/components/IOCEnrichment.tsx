@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { authHeaders } from '../utils/authHeaders'
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000'
 
@@ -275,7 +276,7 @@ function IOCEnrichment() {
     setError(null)
     setResult(null)
     try {
-      const res = await fetch(`${API_URL}/enrich/${encodeURIComponent(ioc)}`)
+      const res = await fetch(`${API_URL}/enrich/${encodeURIComponent(ioc)}`, { headers: authHeaders() })
       if (!res.ok) throw new Error(`Server error: ${res.status}`)
       setResult(await res.json())
     } catch (e) {

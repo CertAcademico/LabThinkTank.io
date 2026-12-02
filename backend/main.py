@@ -211,6 +211,32 @@ def _auth_user_or_raise(authorization: str | None) -> dict:
     return user
 
 
+# ── Límite de peticiones (ventana deslizante en memoria, por proceso) ─────────
+_RATE_BUCKETS: dict[str, list[float]] = {}
+
+
+def _client_ip(request: Request | None) -> str:
+    if request is None:
+        return "?"
+    h = request.headers
+    ip = h.get("cf-connecting-ip") or (h.get("x-forwarded-for") or "").split(",")[0].strip() or h.get("x-real-ip")
+    return ip or (request.client.host if request.client else "?")
+
+
+def _rate_limit(key: str, limit: int, window_s: int) -> None:
+    """Lanza 429 si `key` superó `limit` peticiones en los últimos `window_s` segundos."""
+    now = _time.time()
+    hits = [t for t in _RATE_BUCKETS.get(key, []) if now - t < window_s]
+    if len(hits) >= limit:
+        _RATE_BUCKETS[key] = hits
+        raise HTTPException(status_code=429, detail="Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.")
+    hits.append(now)
+    _RATE_BUCKETS[key] = hits
+    if len(_RATE_BUCKETS) > 50_000:                     # evita crecer sin límite
+        for k in [k for k, v in _RATE_BUCKETS.items() if not v or now - v[-1] > 3600]:
+            _RATE_BUCKETS.pop(k, None)
+
+
 def _dataset_rows_for_user(user: dict) -> list[dict]:
     """Rows from datasets attached to challenges assigned to the student or their team."""
     if _is_privileged(user):
@@ -371,6 +397,10 @@ app = FastAPI(
     description="AI Native Cyber Threat Intelligence Platform",
     version="1.1.0",
     lifespan=lifespan,
+    # Swagger/OpenAPI expone el mapa completo de endpoints: apagado salvo API_DOCS=true (desarrollo).
+    docs_url="/docs" if os.environ.get("API_DOCS", "false").lower() == "true" else None,
+    redoc_url=None,
+    openapi_url="/openapi.json" if os.environ.get("API_DOCS", "false").lower() == "true" else None,
 )
 
 _CORS_ORIGINS = os.environ.get(
@@ -390,7 +420,8 @@ app.add_middleware(
 # ── Auth ──────────────────────────────────────────────────────────────────────
 
 @app.post("/auth/register")
-def auth_register(payload: dict = Body(...)):
+def auth_register(request: Request, payload: dict = Body(...)):
+    _rate_limit(f"register:{_client_ip(request)}", 5, 600)
     team_id = payload.get("team_id")
     if team_id:
         with get_conn() as conn:
@@ -437,7 +468,8 @@ def admin_team_open_signup(team_id: int, payload: dict = Body(...), authorizatio
 
 
 @app.post("/auth/login")
-def auth_login(payload: dict = Body(...)):
+def auth_login(request: Request, payload: dict = Body(...)):
+    _rate_limit(f"login:{_client_ip(request)}", 20, 300)
     try:
         token = login(
             email=payload.get("email", ""),
@@ -823,12 +855,15 @@ def campaigns(authorization: str = Header(None)):
 
 
 @app.get("/findings")
-def findings():
+def findings(authorization: str = Header(None)):
+    _auth_user_or_raise(authorization)
     return get_findings()
 
 
 @app.post("/findings")
-def create_finding(payload: dict = Body(...)):
+def create_finding(payload: dict = Body(...), authorization: str = Header(None)):
+    user = _auth_user_or_raise(authorization)
+    _rate_limit(f"findings:{user['email']}", 30, 600)
     return add_finding(
         severity    = payload.get("severity", "MEDIUM"),
         title       = payload.get("title", ""),
@@ -906,7 +941,9 @@ def misp_import(limit: int = 50, authorization: str = Header(None)):
 # ── File Upload ───────────────────────────────────────────────────────────────
 
 @app.post("/upload")
-async def upload_export(file: UploadFile = File(...)):
+async def upload_export(file: UploadFile = File(...), authorization: str = Header(None)):
+    user = _auth_user_or_raise(authorization)
+    _rate_limit(f"upload:{user['email']}", 10, 600)
     allowed = {".csv", ".json", ".txt", ".stix"}
     ext = "." + (file.filename or "").rsplit(".", 1)[-1].lower()
     if ext not in allowed:
@@ -928,18 +965,26 @@ async def upload_export(file: UploadFile = File(...)):
 # ── AI ────────────────────────────────────────────────────────────────────────
 
 @app.get("/ai/analyze/{ioc}")
-def ai_analysis(ioc: str):
+def ai_analysis(ioc: str, authorization: str = Header(None)):
+    user = _auth_user_or_raise(authorization)
+    _rate_limit(f"intel:{user['email']}", 30, 600)
     return analyze_ioc(ioc)
 
 
 @app.get("/enrich/{ioc:path}")
-def enrich(ioc: str):
+def enrich(ioc: str, authorization: str = Header(None)):
+    user = _auth_user_or_raise(authorization)
+    _rate_limit(f"intel:{user['email']}", 30, 600)       # consume cuotas de VirusTotal / AbuseIPDB
     return enrich_ioc(ioc)
 
 
 @app.post("/ai/chat")
-def ai_chat(payload: dict = Body(...)):
-    prompt = payload.get("message", "")
+def ai_chat(payload: dict = Body(...), authorization: str = Header(None)):
+    user = _auth_user_or_raise(authorization)
+    if os.environ.get("ENABLE_AI_CHAT", "true").lower() != "true":
+        return {"response": _AI_UNAVAILABLE, "degraded": True}
+    _rate_limit(f"aichat:{user['email']}", int(os.environ.get("AI_CHAT_LIMIT_PER_HOUR", "30")), 3600)
+    prompt = str(payload.get("message", ""))[:4000]
 
     iocs   = get_threat_feed()
     actors = get_threat_actors()
@@ -4108,11 +4153,12 @@ def live_status(authorization: str = Header(None)):
 
 
 @app.get("/live/export")
-def live_export(format: str = "csv", limit: int = 300):
+def live_export(format: str = "csv", limit: int = 300, authorization: str = Header(None)):
     """
     Export recent SSE history for evidence, audit, or offline analysis.
     Supports csv and json.
     """
+    _auth_user_or_raise(authorization)
     fmt = format.lower().strip()
     if fmt not in {"csv", "json"}:
         raise HTTPException(status_code=400, detail="format must be csv or json")

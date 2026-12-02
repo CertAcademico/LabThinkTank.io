@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { authHeaders } from '../utils/authHeaders'
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000'
 
@@ -43,7 +44,7 @@ function UploadPanel() {
     form.append('file', file)
 
     try {
-      const res = await fetch(`${API_URL}/upload`, { method: 'POST', body: form })
+      const res = await fetch(`${API_URL}/upload`, { method: 'POST', body: form, headers: authHeaders() })
       const data = await res.json()
       if (!res.ok) throw new Error(data.detail ?? `Error ${res.status}`)
       setResult(data)

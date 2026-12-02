@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { authHeaders } from '../utils/authHeaders'
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000'
 
@@ -417,7 +418,7 @@ function MLModelsTab() {
     try {
       const res = await fetch(`${API_URL}/ai/chat`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           message: `Explain the following ML model used in CTI (Cyber Threat Intelligence) context.
 Model: ${model.label} (${model.category})

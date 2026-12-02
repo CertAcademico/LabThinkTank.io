@@ -14,7 +14,7 @@
     }
   ],
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://raising-stayed-capture-housing.trycloudflare.com/api/:path*" },
+    { "source": "/api/:path*", "destination": "https://machinery-watson-scripting-dts.trycloudflare.com/api/:path*" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

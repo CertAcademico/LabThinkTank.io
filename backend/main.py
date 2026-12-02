@@ -211,6 +211,21 @@ def _auth_user_or_raise(authorization: str | None) -> dict:
     return user
 
 
+# ── Módulos que se pueden apagar por variable de entorno ──────────────────────
+def _aurora_enabled() -> bool:
+    return os.environ.get("ENABLE_AURORA", "true").lower() == "true"
+
+
+def _deny_aurora_if_off(challenge_id: int, user: dict) -> None:
+    """Con ENABLE_AURORA=false, un estudiante no puede abrir ni entregar capítulos del Caso Aurora (el admin sí)."""
+    if _aurora_enabled() or user.get("role") == "admin":
+        return
+    with get_conn() as conn:
+        r = conn.execute("SELECT case_key FROM challenges WHERE id = ?", (challenge_id,)).fetchone()
+    if r and r["case_key"] == "aurora":
+        raise HTTPException(status_code=404, detail="Reto no disponible")
+
+
 # ── Límite de peticiones (ventana deslizante en memoria, por proceso) ─────────
 _RATE_BUCKETS: dict[str, list[float]] = {}
 
@@ -518,6 +533,13 @@ def live_ticket(authorization: str = Header(None)):
     """Ticket de 60 s para abrir /live/feed sin exponer el token de sesión en la URL."""
     user = _require_user(authorization)
     return {"ticket": create_stream_ticket(user["email"])}
+
+
+@app.get("/config/features")
+def config_features():
+    """Módulos activos en esta instancia (el frontend oculta lo que esté apagado)."""
+    return {"aurora": _aurora_enabled(),
+            "ai_chat": os.environ.get("ENABLE_AI_CHAT", "true").lower() == "true"}
 
 
 @app.get("/auth/signup-policy")
@@ -1690,7 +1712,7 @@ def student_challenges(authorization: str = Header(None)):
     is_admin = user.get("role") == "admin"   # vista de admin: todos los retos diseñados, para explicarlos
     with get_conn() as conn:                       # cuentas nuevas: asegurar los capítulos de la ruta antes de listar
         flag = conn.execute("SELECT onboarding_path FROM users WHERE email = ?", (user["email"],)).fetchone()
-        if flag and flag["onboarding_path"]:
+        if flag and flag["onboarding_path"] and _aurora_enabled():
             from db import ensure_path_assignments, badge_flow_active, sync_chapter_badges
             ensure_path_assignments(conn, user["email"])
             if badge_flow_active(conn):
@@ -1720,7 +1742,8 @@ def student_challenges(authorization: str = Header(None)):
         """, (user["email"], user["email"], user["email"],
               1 if is_admin else 0, user["email"])).fetchall()
         from db import path_status, PATH_PASS_SCORE
-        pstat = path_status(conn, user["email"])
+        aurora_off = not _aurora_enabled() and not is_admin
+        pstat = {} if aurora_off else path_status(conn, user["email"])
         # Integrante de un grupo con programa propio (ORION): solo ve los retos de ese programa, a su ritmo.
         program = None if is_admin else conn.execute("""
             SELECT t.id, t.name FROM team_members tm JOIN teams t ON t.id = tm.team_id
@@ -1732,6 +1755,8 @@ def student_challenges(authorization: str = Header(None)):
 
     out = []
     for r in rows:
+        if aurora_off and r["case_key"] == "aurora":
+            continue
         if program and r["id"] not in program_ids:
             continue
         if not is_admin and not program and not _is_started(r["starts_at"]):
@@ -1788,6 +1813,7 @@ def student_solved_challenges(authorization: str = Header(None)):
 @app.get("/student/challenges/{challenge_id}/dataset")
 def student_challenge_dataset(challenge_id: int, authorization: str = Header(None)):
     user = _require_user(authorization)
+    _deny_aurora_if_off(challenge_id, user)
     with get_conn() as conn:
         ok = _has_challenge_access(conn, challenge_id, user["email"])
         if not ok:
@@ -1823,6 +1849,7 @@ def _aurora_dataset_payload(user: dict, chapter: int) -> dict:
 @app.post("/student/challenges/{challenge_id}/submit")
 def student_submit(challenge_id: int, payload: dict = Body(...), authorization: str = Header(None)):
     user = _require_user(authorization)
+    _deny_aurora_if_off(challenge_id, user)
     _require_not_admin_preview(user)
     with get_conn() as conn:
         ok = _has_challenge_access(conn, challenge_id, user["email"])
@@ -1966,6 +1993,7 @@ def _hint_payload(conn, challenge_id: int, email: str, title: str) -> dict:
 @app.get("/student/challenges/{challenge_id}/hints")
 def student_hints(challenge_id: int, authorization: str = Header(None)):
     user = _require_user(authorization)
+    _deny_aurora_if_off(challenge_id, user)
     with get_conn() as conn:
         if not _has_challenge_access(conn, challenge_id, user["email"]):
             raise HTTPException(status_code=403, detail="No tienes acceso a este reto")
@@ -1979,6 +2007,7 @@ def student_hints(challenge_id: int, authorization: str = Header(None)):
 def student_hint_next(challenge_id: int, authorization: str = Header(None)):
     """Revela la siguiente pista (orden fijo, una por llamada)."""
     user = _require_user(authorization)
+    _deny_aurora_if_off(challenge_id, user)
     with get_conn() as conn:
         if not _has_challenge_access(conn, challenge_id, user["email"]):
             raise HTTPException(status_code=403, detail="No tienes acceso a este reto")
@@ -2088,6 +2117,7 @@ async def student_upload_document(
     authorization: str = Header(None),
 ):
     user = _require_user(authorization)
+    _deny_aurora_if_off(challenge_id, user)
     _require_not_admin_preview(user)
     email = user["email"]
 
@@ -2183,6 +2213,7 @@ def admin_download_document(submission_id: int, authorization: str = Header(None
 @app.get("/student/challenges/{challenge_id}/document-status")
 def student_document_status(challenge_id: int, authorization: str = Header(None)):
     user = _require_user(authorization)
+    _deny_aurora_if_off(challenge_id, user)
     with get_conn() as conn:
         row = conn.execute(
             "SELECT document_filename, document_pages FROM submissions WHERE challenge_id=? AND user_email=?",
@@ -2210,6 +2241,7 @@ async def student_upload_raw_dataset(
     authorization: str = Header(None),
 ):
     user = _require_user(authorization)
+    _deny_aurora_if_off(challenge_id, user)
     _require_not_admin_preview(user)
     email = user["email"]
 
@@ -2272,6 +2304,7 @@ async def student_upload_raw_dataset(
 @app.get("/student/challenges/{challenge_id}/raw-dataset")
 def student_get_raw_dataset(challenge_id: int, authorization: str = Header(None)):
     user = _require_user(authorization)
+    _deny_aurora_if_off(challenge_id, user)
     email = user["email"]
 
     with get_conn() as conn:
@@ -2949,6 +2982,7 @@ def student_ctf_challenges(authorization: str = Header(None)):
 @app.post("/student/ctf-challenges/{challenge_id}/submit")
 def student_ctf_submit(challenge_id: int, payload: dict = Body(...), authorization: str = Header(None)):
     user = _require_user(authorization)
+    _deny_aurora_if_off(challenge_id, user)
     submitted = payload.get("flag", "").strip()
     with get_conn() as conn:
         _apply_phase_schedule(conn)
@@ -3405,6 +3439,8 @@ def admin_student_datasets(email: str, authorization: str = Header(None)):
 def student_case_board(authorization: str = Header(None)):
     """Tablero del estudiante: su progreso en el caso, el perfil de SUS datos y los cruces posibles (sin dar respuestas)."""
     user = _require_user(authorization)
+    if not _aurora_enabled() and user.get("role") != "admin":
+        raise HTTPException(status_code=404, detail="El Caso Aurora no está activo")
     from aurora.generator import build_case, DATASETS
     from aurora.chapters import CHAPTER_DATASET
     from aurora.board import profile, relations
@@ -3469,6 +3505,7 @@ def admin_set_badge_flow(payload: dict = Body(...), authorization: str = Header(
 def student_review(challenge_id: int, authorization: str = Header(None)):
     """La revisión de la última entrega del estudiante (qué hace su código, qué reportó y qué dicen sus datos)."""
     user = _require_user(authorization)
+    _deny_aurora_if_off(challenge_id, user)
     with get_conn() as conn:
         r = conn.execute("SELECT review_json FROM submissions WHERE challenge_id = ? AND user_email = ?", (challenge_id, user["email"])).fetchone()
     with get_conn() as conn:

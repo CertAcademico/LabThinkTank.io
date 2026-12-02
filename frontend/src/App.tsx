@@ -105,6 +105,11 @@ function Shell() {
   const [teamBadges, setTeamBadges] = useState<Badge[]>([])
 
   const [fusionOk, setFusionOk] = useState(false)
+  const [auroraOn, setAuroraOn] = useState(true)
+  useEffect(() => {
+    fetch(`${API_URL}/config/features`)
+      .then(r => r.ok ? r.json() : null).then(d => { if (d) setAuroraOn(d.aurora !== false) }).catch(() => {})
+  }, [])
   useEffect(() => {
     if (!token) return
     fetch(`${API_URL}/student/fusion-access`, { headers: { Authorization: `Bearer ${token}` } })
@@ -127,7 +132,7 @@ function Shell() {
   const isAdmin = user?.role === 'admin'
   const isPrivileged = ['admin', 'instructor', 'senior_analyst', 'analyst'].includes(user?.role ?? '')
   const visibleNav = NAV.filter(item =>
-    (isPrivileged || item.id !== 'feeds') && (isPrivileged || fusionOk || item.id !== 'fusion') && (isPrivileged || item.id !== 'copilot')
+    (isPrivileged || item.id !== 'feeds') && (isPrivileged || fusionOk || item.id !== 'fusion') && (isPrivileged || item.id !== 'copilot') && (auroraOn || isAdmin || item.id !== 'board')
   )
   const activeView = visibleNav.some(item => item.id === view) ? view : 'overview'
 

@@ -1845,6 +1845,12 @@ def _auto_grade(conn, sub_id: int, challenge_id: int, payload: dict) -> dict | N
         lines.append(f"{mark} {it['label']} ({it['earned']}/{it['weight']})" + (f" → {it['hint']}" if it["hint"] else ""))
     conn.execute("UPDATE submissions SET score = ?, feedback = ?, auto_graded = 1 WHERE id = ?",
                  (result["score"], "\n".join(lines), sub_id))
+    if row["case_key"] != "aurora":
+        from db import award_challenge_badge
+        email = conn.execute("SELECT user_email FROM submissions WHERE id = ?", (sub_id,)).fetchone()["user_email"]
+        new_badge = award_challenge_badge(conn, email, challenge_id, result["score"])
+        if new_badge:
+            result["badge"] = new_badge
     if row["case_key"] == "aurora" and row["case_chapter"] != 8:
         from aurora.review import has_analysis
         if not has_analysis(payload.get("code", "")) and result["score"] > 20:
@@ -2432,6 +2438,8 @@ def admin_badges_awarded(authorization: str = Header(None)):
 def student_badges(authorization: str = Header(None)):
     user = _require_user(authorization)
     with get_conn() as conn:
+        from db import sync_challenge_badges
+        sync_challenge_badges(conn, user["email"])     # insignias de retos aprobados que no se habían otorgado
         rows = conn.execute("""
             SELECT b.id, b.org, b.name, b.description, b.tier, b.icon,
                    ub.awarded_at, ub.awarded_by,

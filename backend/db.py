@@ -1686,6 +1686,26 @@ def award_chapter_badge(conn, email: str, challenge_id: int) -> dict | None:
     return dict(b) if b else None
 
 
+def award_challenge_badge(conn, email: str, challenge_id: int, score) -> dict | None:
+    """Retos fuera del Caso Aurora (ORION y demás): otorga la insignia del reto si la nota alcanza su mínimo."""
+    ch = conn.execute("SELECT badge_id, min_score_badge FROM challenges WHERE id = ?", (challenge_id,)).fetchone()
+    if not ch or not ch["badge_id"] or score is None or score < (ch["min_score_badge"] or 70):
+        return None
+    return award_chapter_badge(conn, email, challenge_id)
+
+
+def sync_challenge_badges(conn, email: str) -> int:
+    """Otorga las insignias de retos ya aprobados que aún no se habían entregado (fuera del Caso Aurora)."""
+    n = 0
+    for r in conn.execute("""SELECT s.challenge_id, MAX(s.score) AS score FROM submissions s
+                             JOIN challenges c ON c.id = s.challenge_id
+                             WHERE s.user_email = ? AND COALESCE(c.case_key, '') != 'aurora'
+                               AND c.badge_id IS NOT NULL AND s.score IS NOT NULL
+                             GROUP BY s.challenge_id""", (email,)).fetchall():
+        n += 1 if award_challenge_badge(conn, email, r["challenge_id"], r["score"]) else 0
+    return n
+
+
 def sync_chapter_badges(conn, email: str) -> int:
     """Otorga las insignias de capítulos ya superados (por ejemplo, entregados antes de que rigiera el flujo)."""
     n = 0

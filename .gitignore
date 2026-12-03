@@ -14,3 +14,4 @@ coverage/
 *.log
 cloudflared/*.json
 cloudflared/*.pem
+logs/
